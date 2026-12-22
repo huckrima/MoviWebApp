@@ -23,13 +23,25 @@ class DataManager:
         return movie
 
     def add_movie(self, title, user_id):
-        from urllib.parse import quote
         title = title.strip()
-        url = f"http://www.omdbapi.com/?t={quote(title)}&apikey={self.api_key}"
-        response = requests.get(url).json()
+        if not title or not self.api_key:
+            return None
+        try:
+            result = requests.get(
+                "https://www.omdbapi.com/",
+                params={"t": title, "apikey": self.api_key},
+                timeout=10,
+            )
+            result.raise_for_status()
+            response = result.json()
+        except (requests.RequestException, ValueError):
+            return None
+        if not isinstance(response, dict):
+            return None
 
-        if response.get("Response") == "False":
-            print(f"OMDb Error: {response.get('Error')}")
+        if response.get("Response") != "True" or not all(
+            response.get(field) for field in ("Title", "Director", "Year", "Poster")
+        ):
             return None
 
         movie = Movie(
@@ -44,8 +56,8 @@ class DataManager:
         db.session.commit()
         return movie
 
-    def delete_movie(self, movie_id):
-        movie = Movie.query.get(movie_id)
+    def delete_movie(self, user_id, movie_id):
+        movie = self.get_movie(user_id, movie_id)
         if movie:
             db.session.delete(movie)
             db.session.commit()

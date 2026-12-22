@@ -35,10 +35,12 @@ def user_movies(user_id):
 
     if request.method == "POST":
         title = request.form.get("title")
-        if title:
+        if title and title.strip():
+            if not data_manager.api_key:
+                return "OMDB_API_KEY is not configured.", 503
             movie = data_manager.add_movie(title=title, user_id=user_id)
             if movie is None:
-                return f"Movie '{title}' not found.", 404
+                return "Movie not found or OMDb unavailable.", 404
         return redirect(url_for("user_movies", user_id=user_id))
 
     movies = data_manager.get_movies(user_id)
@@ -47,7 +49,8 @@ def user_movies(user_id):
 
 @app.route('/users/<int:user_id>/movies/<int:movie_id>/delete', methods=['POST'])
 def delete_movie(user_id, movie_id):
-    data_manager.delete_movie(movie_id)
+    if not data_manager.delete_movie(user_id, movie_id):
+        return "Movie not found", 404
     return redirect(url_for('user_movies', user_id=user_id))
 
 
